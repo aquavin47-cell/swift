@@ -52,3 +52,15 @@ Tekan Ctrl+C dua kali (atau stop saat proses stop macet >10 detik) = keluar paks
 - **Signal server Charon (tambahan, sumber ala Charon #1)** — polling `api.thecharon.xyz/api/signals` tiap 30 detik (config `data_sources.charon_signal`) memakai key milik user sendiri (env `SIGNAL_SERVER_KEY`, diisi di VPS saja). Sinyal dicatat, dicocokkan dengan registry PumpPortal, dan tampil di Mini App. Sifatnya penemuan/konteks — tidak memicu entry karena tidak membawa data bonding curve.
 - **Jupiter trending (tambahan, sumber ala Charon #4)** — polling token paling tren tiap 2 menit (config `data_sources.jupiter_trending`). Sifatnya penemuan/konteks: tampil di Mini App dan tercatat di log, TIDAK memicu entry karena tidak membawa data bonding curve. Jalan tanpa API key; `JUPITER_API_KEY` opsional untuk batas rate lebih tinggi.
 - **pump.fun REST (ala Charon #3) — TIDAK dipakai**: endpoint publiknya (frontend-api-v3 / advanced-api-v2) terverifikasi mati pada 4 Des 2026 (404 / Cloudflare 1016), bahkan kode Charon sendiri membawa fallback browser headless untuk ini. Pengganti yang direncanakan: feed on-chain langsung via RPC (logs program pump.fun), modul tersendiri.
+
+## Filter konfluensi Charon / Jupiter (eksperimen, default MATI)
+Setiap entry ditandai apakah tokennya sempat muncul di sinyal Charon (10 menit terakhir)
+atau di tren Jupiter (30 menit terakhir) — tercatat di log trade sebagai
+`charonSignaled`/`jupiterTrending` dan dibandingkan di review batch (kelompok
+`charonSignaled` vs `charonPlain`). Jika kelompok bersinyal terbukti lebih baik
+(n≥30, ekspektansi +2% lebih tinggi), agent akan mengusulkan mengaktifkan filter
+wajib sinyal. Filter kerasnya bisa diaktifkan manual via config
+(`buy.require_charon_signal`, `buy.require_jupiter_trending`) atau checkbox di
+Mini App — peringatan: kedua sumber ini polling lambat (30–120 detik) dan
+cakupannya kebanyakan token besar, jadi filter keras akan memangkas frekuensi
+entry secara tajam dan mengubah strategi yang sudah divalidasi.

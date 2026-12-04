@@ -25,6 +25,7 @@ const jupiter = jupCfg?.enabled === false ? null : new JupiterTrending({
   window: jupCfg?.window || '5m',
   intervalSec: jupCfg?.interval_sec || 120,
   onDiscover: (s) => {
+    if (!jupiterSeen.has(s.mint)) jupiterSeen.set(s.mint, Date.now());
     logEvent('jupiter_trending', { mint: s.mint, symbol: s.symbol, mcapUsd: s.mcapUsd, holders: s.holders, isPumpMint: s.isPumpMint });
     if (s.isPumpMint) console.log(`[jupiter] tren: ${s.symbol} MC $${s.mcapUsd} holders ${s.holders} (mint pump.fun)`);
   },
@@ -33,6 +34,7 @@ const chCfg = cfg.data_sources?.charon_signal;
 const charon = chCfg?.enabled === false ? null : new CharonSignalFeed({
   intervalSec: chCfg?.interval_sec || 30,
   onSignal: (s) => {
+    if (!charonSeen.has(s.mint)) charonSeen.set(s.mint, Date.now());
     const tracked = Boolean(registry.tokens.get(s.mint));
     logEvent('charon_signal', { mint: s.mint, symbol: s.symbol, mcapUsd: s.mcapUsd, sources: s.sources, holders: s.holders, trackedByPumpPortal: tracked });
     console.log(`[charon] sinyal: ${s.symbol} MC $${s.mcapUsd} sumber ${s.sources.join('+') || '-'}${tracked ? ' (sedang dilacak PumpPortal)' : ''}`);
@@ -41,6 +43,25 @@ const charon = chCfg?.enabled === false ? null : new CharonSignalFeed({
 let broker = null;
 let position = null;
 const lastSkipLog = new Map();
+// Mints seen recently in the auxiliary discovery sources (Charon signals,
+// Jupiter trending), with first-seen timestamps. Used for confluence tagging
+// on every entry and, only when the matching config toggle is ON, as a hard
+// entry filter. Default: tagging only — the validated PumpPortal-only
+// strategy stays untouched.
+const charonSeen = new Map();
+const jupiterSeen = new Map();
+const signalFresh = (map, mint, windowMs) => {
+  const at = map.get(mint);
+  return at !== undefined && Date.now() - at <= windowMs;
+};
+function logSkip(token, reasons) {
+  const key = reasons.join(',');
+  const last = lastSkipLog.get(token.mint);
+  if (!last || last.key !== key || Date.now() - last.at > 30000) {
+    logEvent('skip', { mint: token.mint, symbol: token.symbol, reasons });
+    lastSkipLog.set(token.mint, { key, at: Date.now() });
+  }
+}
 
 function ensureBroker() {
   if (broker) return broker;
@@ -90,17 +111,18 @@ async function maybeEntry(token) {
       token.pendingEntry = { since: Date.now() };
       logEvent('pending_global_fee', { mint: token.mint, symbol: token.symbol, detail: verdict.reasons[0] });
     }
-    const key = verdict.reasons.join(',');
-    const last = lastSkipLog.get(token.mint);
-    if (!last || last.key !== key || Date.now() - last.at > 30000) {
-      logEvent('skip', { mint: token.mint, symbol: token.symbol, reasons: verdict.reasons });
-      lastSkipLog.set(token.mint, { key, at: Date.now() });
-    }
+    logSkip(token, verdict.reasons);
     return;
   }
   const rate60 = registry.ratePer60s(token);
   if (!activityOk(rate60, cfg)) return;
   if (token.mcUsd > cfg.buy.anti_chase_mc_max_usd) return; // anti-chase guard at execution time
+  // Optional hard filters from the auxiliary sources (default OFF). A token
+  // must have appeared in the Charon signal feed (last 10 min) or the
+  // Jupiter trending list (last 30 min). These sources poll slowly, so
+  // enabling them will cut entry frequency sharply — experiment in dry run.
+  if (cfg.buy.require_charon_signal && !signalFresh(charonSeen, token.mint, 10 * 60000)) { logSkip(token, ['no_charon_signal']); return; }
+  if (cfg.buy.require_jupiter_trending && !signalFresh(jupiterSeen, token.mint, 30 * 60000)) { logSkip(token, ['no_jupiter_trending']); return; }
   const priceUsd = priceFromMc(token.mcUsd);
   try {
     const fill = await ensureBroker().buy({ mint: token.mint, solAmount: size, priceUsd, curve: token });
@@ -110,9 +132,11 @@ async function maybeEntry(token) {
       entryType: isReEntry ? 'reentry' : 'first', reEntryIndex: token.reEntryCount,
       entryRate30: registry.ratePer30s(token), entryMcUsd: token.mcUsd, entryGlobalFeeSol: +(token.globalFeeSol || 0).toFixed(3),
       pattern: verdict.pattern || 'zone', devPct: token.devPct, txBuy: fill.txSig,
+      charonSignaled: signalFresh(charonSeen, token.mint, 10 * 60000),
+      jupiterTrending: signalFresh(jupiterSeen, token.mint, 30 * 60000),
     };
-    logEvent('entry', { mint: token.mint, symbol: token.symbol, sizeSol: size, mcUsd: Math.round(token.mcUsd), pattern: verdict.pattern, entryType: position.entryType });
-    console.log(`[entry] ${token.symbol} ${size.toFixed(3)} SOL @ MC $${Math.round(token.mcUsd)} (${verdict.pattern})`);
+    logEvent('entry', { mint: token.mint, symbol: token.symbol, sizeSol: size, mcUsd: Math.round(token.mcUsd), pattern: verdict.pattern, entryType: position.entryType, charonSignaled: position.charonSignaled, jupiterTrending: position.jupiterTrending });
+    console.log(`[entry] ${token.symbol} ${size.toFixed(3)} SOL @ MC $${Math.round(token.mcUsd)} (${verdict.pattern}${position.charonSignaled ? ',charon' : ''}${position.jupiterTrending ? ',jup' : ''})`);
   } catch (e) { console.error('[entry] failed:', e.message); }
 }
 
@@ -145,6 +169,7 @@ async function closePosition(token, reason) {
       pnlSol: +pnlSol.toFixed(5), pnlPct: +(100 * pnlSol / pos.costSol).toFixed(2),
       entryGlobalFeeSol: pos.entryGlobalFeeSol,
       entryGlobalFeeRatio: +(pos.entryGlobalFeeSol / (pos.entryMcUsd / 10000)).toFixed(2),
+      charonSignaled: pos.charonSignaled || false, jupiterTrending: pos.jupiterTrending || false,
       mode: loadConfig().mode.DRY_RUN || DEMO ? 'dry' : 'live', txBuy: pos.txBuy, txSell: out.txSig,
     };
     logClosedTrade(trade);

@@ -32,7 +32,9 @@
       "size_multiplier": 0.8,
       "max_per_token": 5
     },
-    "max_position_pct_of_curve": 5
+    "max_position_pct_of_curve": 5,
+    "require_charon_signal": false,
+    "require_jupiter_trending": false
   },
   "exit": {
     "stop_loss_pct": -15,
