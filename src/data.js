@@ -51,7 +51,12 @@ export class PumpPortalFeed {
       try { this.onMessage(JSON.parse(buf.toString())); } catch { /* ignore malformed */ }
     });
     this.ws.on('close', () => this.reconnect());
-    this.ws.on('error', () => { try { this.ws.close(); } catch { /* noop */ } });
+    this.ws.on('error', (err) => { console.error('[data] ws error:', err.message); try { this.ws.close(); } catch { /* noop */ } });
+    this.ws.on('unexpected-response', (req, res) => {
+      console.error(`[data] handshake ditolak server: HTTP ${res.statusCode} (502 biasanya = API key kosong/tidak dikenal)`);
+      res.resume();
+      try { this.ws.terminate(); } catch { /* noop */ }
+    });
   }
 
   reconnect() {
