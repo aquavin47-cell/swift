@@ -1,6 +1,6 @@
 # swift
 
-Bot + agent scalping pump.fun berdasarkan play wallet STorre (tervalidasi: 445 trade,
+Bot + agent scalping pump.fun berdasarkan play wallet JEJAK SI GUNDUL (tervalidasi: 445 trade,
 win rate 52,1%, ekspektansi +1,53%/trade, zona entry MC $3–15 rb).
 
 ## Arsitektur
