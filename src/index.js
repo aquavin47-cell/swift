@@ -132,7 +132,11 @@ async function closePosition(token, reason) {
     const out = await ensureBroker().sell({ position: pos, priceUsd, curve: token });
     const netSol = out.netSol ?? pos.costSol; // live mode: balance readback is a later refinement
     const pnlSol = netSol - pos.costSol;
+    // Simulated fees (paper broker: curve 1% + PumpPortal local per side).
+    const feeRate = 0.01 + (loadConfig().fees.pumpportal_local_pct_per_trade || 0) / 100;
+    const feesSol = +(pos.costSol * feeRate + (netSol / (1 - feeRate)) * feeRate).toFixed(5);
     const trade = {
+      feesSol,
       ts: new Date().toISOString(), mint: pos.mint, symbol: pos.symbol,
       entryType: pos.entryType, reEntryIndex: pos.reEntryIndex, pattern: pos.pattern,
       entryMcUsd: Math.round(pos.entryMcUsd), devPct: pos.devPct ? +pos.devPct.toFixed(2) : null,

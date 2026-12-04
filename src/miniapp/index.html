@@ -18,11 +18,49 @@
   td, th { padding: 4px 3px; border-bottom: 1px solid #232a33; text-align: left; }
   .badge { padding: 2px 8px; border-radius: 99px; font-size: 12px; background: #374151; }
   .dry { background: #92600a; } .live { background: #991b1b; }
+  .pnl-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .pnl-title { font-size: 17px; font-weight: 700; }
+  .pill { background: #232a33; color: #e6e6e6; border: 0; border-radius: 8px; padding: 6px 12px; font-size: 13px; width: auto; margin: 0; }
+  .pill.on { background: #ea580c; color: #fff; }
+  .pnl-nav { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font-size: 15px; }
+  .pnl-nav button { width: auto; margin: 0; padding: 4px 10px; background: #232a33; }
+  .pnl-stats { text-align: right; color: #9aa3ad; font-size: 13px; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr) 76px; gap: 4px; font-size: 12px; margin-top: 8px; }
+  .cal .dow { text-align: center; color: #9aa3ad; padding: 2px 0; }
+  .cal .cell { background: #141a21; border: 1px solid #232a33; border-radius: 6px; min-height: 62px; padding: 4px 5px; position: relative; overflow: hidden; }
+  .cal .cell.today { border-color: #4ade80; }
+  .cal .cell .dnum { position: absolute; top: 3px; right: 6px; color: #9aa3ad; font-size: 11px; }
+  .cal .cell .val { font-size: 12.5px; font-weight: 700; margin-top: 15px; white-space: nowrap; }
+  .cal .cell .sub { color: #9aa3ad; font-size: 11px; line-height: 1.4; }
+  .cal .cell.blank { background: transparent; border-color: transparent; }
+  .cal .wcell { background: #10151b; border: 1px solid #232a33; border-radius: 6px; padding: 6px 3px; text-align: center; }
+  .cal .wcell .wlab { color: #9aa3ad; font-size: 11px; }
+  .cal .wcell .val { font-size: 12px; font-weight: 700; margin-top: 4px; }
+  .cal .wcell .sub { color: #9aa3ad; font-size: 10px; }
 </style>
 </head>
 <body>
 <h1>swift</h1>
 <div id="mode"></div>
+
+<div class="card">
+  <div class="pnl-head">
+    <div class="pnl-title">Realized P&amp;L</div>
+    <div>
+      <button class="pill" id="tglFees" onclick="setPnlMode('fees')">Only Fees</button>
+      <button class="pill on" id="tglPnl" onclick="setPnlMode('pnl')">Total P&amp;L</button>
+    </div>
+  </div>
+  <div class="pnl-nav">
+    <button onclick="navMonth(-1)">&lt;</button>
+    <b id="pnlMonthLabel">-</b>
+    <button onclick="navMonth(1)">&gt;</button>
+    <button class="pill" onclick="goThisMonth()">This month</button>
+    <span style="flex:1"></span>
+    <span class="pnl-stats" id="pnlMonthStats">-</span>
+  </div>
+  <div class="cal" id="pnlCal"></div>
+</div>
 
 <div class="card">
   <h2>Status</h2>
@@ -130,7 +168,59 @@ async function stopBot() {
     stopMsg.textContent = r.ok ? 'Bot berhenti. Halaman ini tidak lagi terhubung — nyalakan lagi dari VPS bila perlu.' : 'Gagal menghentikan.';
   } catch { stopMsg.textContent = 'Bot berhenti (koneksi terputus).'; }
 }
+let pnlView = new Date();
+let pnlMode = 'pnl';
+let pnlData = null;
+const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function fmtSol(v) { return (v >= 0 ? '+' : '') + v.toFixed(2) + ' SOL'; }
+async function loadPnl() {
+  const ym = pnlView.getFullYear() + '-' + String(pnlView.getMonth() + 1).padStart(2, '0');
+  pnlData = await (await fetch('/api/pnl?month=' + ym)).json();
+  renderPnl();
+}
+function renderPnl() {
+  if (!pnlData) return;
+  const y = pnlView.getFullYear(), mo = pnlView.getMonth();
+  const daysInMonth = new Date(y, mo + 1, 0).getDate();
+  const firstDow = new Date(y, mo, 1).getDay();
+  const today = new Date();
+  const isCurrentMonth = today.getFullYear() === y && today.getMonth() === mo;
+  document.getElementById('pnlMonthLabel').textContent = MONTH_NAMES[mo] + ' ' + y;
+  const total = pnlMode === 'pnl' ? pnlData.totalPnl : -pnlData.totalFees;
+  document.getElementById('pnlMonthStats').innerHTML =
+    'Monthly stats: <b class="' + (total >= 0 ? 'pos' : 'neg') + '">' + fmtSol(total) + '</b> &nbsp;' + daysInMonth + ' days';
+  document.getElementById('tglFees').className = 'pill' + (pnlMode === 'fees' ? ' on' : '');
+  document.getElementById('tglPnl').className = 'pill' + (pnlMode === 'pnl' ? ' on' : '');
+  let html = DOW.map(d => `<div class="dow">${d}</div>`).join('') + '<div class="dow"></div>';
+  let week = 1, rowDays = [], rowTotal = 0;
+  const flushWeek = () => {
+    const n = rowDays.length;
+    html += `<div class="wcell"><div class="wlab">Week ${week}<br>${n} days</div>` +
+      `<div class="val ${rowTotal >= 0 ? 'pos' : 'neg'}">${rowTotal ? fmtSol(rowTotal) : '-'}</div></div>`;
+    week += 1; rowDays = []; rowTotal = 0;
+  };
+  for (let i = 0; i < firstDow; i++) html += '<div class="cell blank"></div>';
+  for (let day = 1; day <= daysInMonth; day++) {
+    const key = `${y}-${String(mo + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const d = pnlData.days[key];
+    const val = d ? (pnlMode === 'pnl' ? d.pnl : -d.fees) : 0;
+    rowTotal += val; rowDays.push(day);
+    const isToday = isCurrentMonth && today.getDate() === day;
+    html += `<div class="cell${isToday ? ' today' : ''}"><span class="dnum">${day}</span>` +
+      (d ? `<div class="val ${val >= 0 ? 'pos' : 'neg'}">${fmtSol(val)}</div>` +
+        `<div class="sub">${d.trades} positions<br>${d.winPct}%</div>` : '') + '</div>';
+    if ((firstDow + day) % 7 === 0) flushWeek();
+  }
+  const tail = (firstDow + daysInMonth) % 7;
+  if (tail !== 0) { for (let i = tail; i < 7; i++) html += '<div class="cell blank"></div>'; flushWeek(); }
+  document.getElementById('pnlCal').innerHTML = html;
+}
+function navMonth(delta) { pnlView = new Date(pnlView.getFullYear(), pnlView.getMonth() + delta, 1); loadPnl(); }
+function goThisMonth() { pnlView = new Date(); loadPnl(); }
+function setPnlMode(mode) { pnlMode = mode; renderPnl(); }
 load(); setInterval(load, 3000);
+loadPnl(); setInterval(() => { const t = new Date(); if (t.getFullYear() === pnlView.getFullYear() && t.getMonth() === pnlView.getMonth()) loadPnl(); }, 30000);
 </script>
 </body>
 </html>
