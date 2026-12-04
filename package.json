@@ -1,0 +1,14 @@
+{
+  "name": "swift",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bot + agent scalping pump.fun (play STorre) — dry run first, live by user's switch",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": { "start": "node src/index.js" },
+  "dependencies": {
+    "@solana/web3.js": "^1.95.0",
+    "ws": "^8.18.0",
+    "dotenv": "^16.4.0"
+  }
+}

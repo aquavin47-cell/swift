@@ -1,0 +1,66 @@
+{
+  "mode": {
+    "DRY_RUN": true
+  },
+  "capital": {
+    "base_sol": 1.0,
+    "size_per_trade_sol": 0.1,
+    "max_open_positions": 1
+  },
+  "filter": {
+    "platform": "pumpfun_bonding_curve_only",
+    "mc_min_usd": 3000,
+    "mc_max_usd": 15000,
+    "mc_core_max_usd": 10000,
+    "dev_max_pct": 1.0,
+    "activity_min_trades_per_60s": 30,
+    "min_curve_liquidity_sol": 2.0,
+    "wash_trading_guard": true,
+    "wash_min_trades": 40,
+    "wash_max_top_trader_share": 0.5,
+    "wash_min_unique_wallets": 10,
+    "global_fee_min_per_10k_mc": 1,
+    "global_fee_fresh_max_age_sec": 300,
+    "global_fee_pending_window_sec": 120
+  },
+  "buy": {
+    "trigger": "mc_enters_zone + activity_momentum (NOT price/net-buy momentum)",
+    "anti_chase_mc_max_usd": 18000,
+    "slippage_pct": 15,
+    "re_entry": {
+      "enabled": true,
+      "size_multiplier": 0.8,
+      "max_per_token": 5
+    },
+    "max_position_pct_of_curve": 5
+  },
+  "exit": {
+    "stop_loss_pct": -15,
+    "take_profit_pct": 25,
+    "momentum_fade_exit": true,
+    "time_stop_sec": 180,
+    "always_full_exit": true,
+    "liquidity_drain_sol": 1.0
+  },
+  "risk": {
+    "daily_kill_switch_sol": -0.2
+  },
+  "fees": {
+    "pumpportal_local_pct_per_trade": 0.5,
+    "simulate_fees_in_dry_run": true,
+    "global_fee_platform_pct": 1.25
+  },
+  "learning": {
+    "batch_size_trades": 100,
+    "corrections_need_user_approval": true,
+    "shadow_test_before_apply": true
+  },
+  "rpc": {
+    "endpoints_env": [
+      "SOLANA_RPC_URL",
+      "SOLANA_RPC_URL_2"
+    ],
+    "strategy": "failover + pilih latensi terendah; tiap endpoint tetap di bawah limit paketnya",
+    "note": "Rotasi untuk keandalan, BUKAN melipatgandakan kuota gratis (akun/key farming dilarang penyedia)"
+  }
+}

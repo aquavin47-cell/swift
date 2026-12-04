@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>swift — Mini App</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; background: #0e1116; color: #e6e6e6; }
+  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 18px 0 8px; color: #9fd; }
+  .card { background: #161b22; border: 1px solid #2a313a; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+  .row { display: flex; justify-content: space-between; padding: 3px 0; font-size: 14px; }
+  .pos { color: #4ade80; } .neg { color: #f87171; }
+  label { display: flex; justify-content: space-between; align-items: center; font-size: 14px; padding: 4px 0; }
+  input[type=number] { width: 110px; background: #0e1116; color: #e6e6e6; border: 1px solid #2a313a; border-radius: 6px; padding: 5px; }
+  button { background: #2563eb; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font-size: 14px; width: 100%; margin-top: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  td, th { padding: 4px 3px; border-bottom: 1px solid #232a33; text-align: left; }
+  .badge { padding: 2px 8px; border-radius: 99px; font-size: 12px; background: #374151; }
+  .dry { background: #92600a; } .live { background: #991b1b; }
+</style>
+</head>
+<body>
+<h1>swift</h1>
+<div id="mode"></div>
+
+<div class="card">
+  <h2>Status</h2>
+  <div class="row"><span>PnL hari ini</span><b id="pnlToday">-</b></div>
+  <div class="row"><span>Trade hari ini / total</span><b id="tradesToday">-</b></div>
+  <div class="row"><span>Kill switch</span><b id="kill">-</b></div>
+  <div class="row"><span>Posisi terbuka</span><b id="openPos">-</b></div>
+  <div class="row"><span>Win rate / ekspektansi</span><b id="stats">-</b></div>
+  <div class="row"><span>Total PnL (semua)</span><b id="pnlAll">-</b></div>
+</div>
+
+<div class="card">
+  <h2>Parameter</h2>
+  <label>DRY_RUN (true = paper, false = LIVE) <input type="checkbox" id="p_dry"></label>
+  <label>Re-entry aktif <input type="checkbox" id="p_reentry"></label>
+  <label>MC min (USD) <input type="number" id="p_mcmin"></label>
+  <label>MC max (USD) <input type="number" id="p_mcmax"></label>
+  <label>Dev max (%) <input type="number" step="0.1" id="p_dev"></label>
+  <label>Aktivitas min (trade/60 dtk) <input type="number" id="p_act"></label>
+  <label>Ukuran per trade (SOL) <input type="number" step="0.01" id="p_size"></label>
+  <label>Stop loss (%) <input type="number" id="p_sl"></label>
+  <label>Take profit (%) <input type="number" id="p_tp"></label>
+  <label>Time stop (detik) <input type="number" id="p_ts"></label>
+  <label>Kill switch harian (SOL, negatif) <input type="number" step="0.05" id="p_kill"></label>
+  <button onclick="save()">Simpan parameter</button>
+  <div id="saved" style="font-size:12px;margin-top:6px"></div>
+</div>
+
+<div class="card">
+  <h2>Aktivitas trade terakhir</h2>
+  <table><thead><tr><th>Token</th><th>Tipe</th><th>MC entry</th><th>Hold</th><th>Exit</th><th>PnL</th></tr></thead>
+  <tbody id="trades"></tbody></table>
+</div>
+
+<script>
+let S = null;
+async function load() {
+  S = await (await fetch('/api/state')).json();
+  const c = S.config;
+  document.getElementById('mode').innerHTML =
+    `<span class="badge ${c.mode.DRY_RUN ? 'dry' : 'live'}">${c.mode.DRY_RUN ? 'DRY RUN' : 'LIVE'}</span>`;
+  const d = S.daily;
+  pnlToday.textContent = d.realizedPnlSolToday.toFixed(4) + ' SOL';
+  pnlToday.className = d.realizedPnlSolToday >= 0 ? 'pos' : 'neg';
+  tradesToday.textContent = d.tradesToday + ' / ' + d.totalClosed;
+  kill.textContent = d.killSwitchTripped ? 'AKTIF — bot berhenti hari ini' : 'tidak aktif';
+  openPos.textContent = S.position ? `${S.position.symbol} (${S.position.entryType}, ${S.position.costSol} SOL)` : '-';
+  stats.textContent = S.stats.winRatePct + '% / ' + S.stats.expectancyPct + '% per trade';
+  pnlAll.textContent = S.stats.totalPnlSol + ' SOL';
+  if (!load.done) {
+    load.done = true;
+    p_dry.checked = c.mode.DRY_RUN; p_reentry.checked = c.buy.re_entry.enabled;
+    p_mcmin.value = c.filter.mc_min_usd; p_mcmax.value = c.filter.mc_max_usd;
+    p_dev.value = c.filter.dev_max_pct; p_act.value = c.filter.activity_min_trades_per_60s;
+    p_size.value = c.capital.size_per_trade_sol;
+    p_sl.value = c.exit.stop_loss_pct; p_tp.value = c.exit.take_profit_pct; p_ts.value = c.exit.time_stop_sec;
+    p_kill.value = c.risk.daily_kill_switch_sol;
+  }
+  trades.innerHTML = S.recentTrades.map(t =>
+    `<tr><td>${t.symbol}</td><td>${t.entryType}${t.reEntryIndex ? ' #' + t.reEntryIndex : ''}</td>` +
+    `<td>$${t.entryMcUsd}</td><td>${t.holdSec}s</td><td>${t.exitReason}</td>` +
+    `<td class="${t.pnlSol >= 0 ? 'pos' : 'neg'}">${t.pnlSol} SOL (${t.pnlPct}%)</td></tr>`).join('') ||
+    '<tr><td colspan="6">Belum ada trade tertutup</td></tr>';
+}
+async function save() {
+  const patch = {
+    mode: { DRY_RUN: p_dry.checked },
+    buy: { re_entry: { enabled: p_reentry.checked } },
+    filter: { mc_min_usd: +p_mcmin.value, mc_max_usd: +p_mcmax.value, dev_max_pct: +p_dev.value, activity_min_trades_per_60s: +p_act.value },
+    capital: { size_per_trade_sol: +p_size.value },
+    exit: { stop_loss_pct: +p_sl.value, take_profit_pct: +p_tp.value, time_stop_sec: +p_ts.value },
+    risk: { daily_kill_switch_sol: +p_kill.value },
+  };
+  const r = await (await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })).json();
+  saved.textContent = r.ok ? 'Tersimpan. Bot memakai parameter baru.' : 'Gagal: ' + r.error;
+  load.done = false; load();
+}
+load(); setInterval(load, 3000);
+</script>
+</body>
+</html>
