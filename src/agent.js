@@ -53,16 +53,9 @@ function buildReport(batch, all) {
     mc10to15k: stats(batch.filter((t) => t.entryMcUsd >= 10000)),
     birth: stats(batch.filter((t) => t.pattern === 'birth')),
     dip: stats(batch.filter((t) => t.pattern === 'dip')),
-    charonSignaled: stats(batch.filter((t) => t.charonSignaled)),
-    charonPlain: stats(batch.filter((t) => !t.charonSignaled)),
-    jupiterTrending: stats(batch.filter((t) => t.jupiterTrending)),
   };
   const proposals = [];
   // Evidence rule: only propose when a subgroup has n>=30 and clearly diverges.
-  if (groups.charonSignaled && groups.charonPlain && groups.charonSignaled.n >= 30 &&
-      groups.charonSignaled.expectancyPct > groups.charonPlain.expectancyPct + 2) {
-    proposals.push({ key: 'require_charon_signal', text: 'Entry bersinyal Charon jelas lebih baik dari yang tanpa sinyal pada batch ini — usulkan aktifkan filter wajib sinyal Charon (uji shadow dulu)' });
-  }
   if (groups.reEntry && groups.firstEntry && groups.reEntry.n >= 30 &&
       groups.reEntry.expectancyPct < groups.firstEntry.expectancyPct - 2) {
     proposals.push({ key: 're_entry_off', text: 'Re-entry terbukti lebih buruk dari entry pertama pada batch ini — usulkan RE_ENTRY=false (uji shadow dulu)' });

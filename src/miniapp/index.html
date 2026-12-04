@@ -78,8 +78,6 @@
   <h2>Parameter</h2>
   <label>DRY_RUN (true = paper, false = LIVE) <input type="checkbox" id="p_dry"></label>
   <label>Re-entry aktif <input type="checkbox" id="p_reentry"></label>
-  <label>Wajib sinyal Charon (eksperimen) <input type="checkbox" id="p_reqcharon"></label>
-  <label>Wajib tren Jupiter (eksperimen) <input type="checkbox" id="p_reqjup"></label>
   <label>MC min (USD) <input type="number" id="p_mcmin"></label>
   <label>MC max (USD) <input type="number" id="p_mcmax"></label>
   <label>Dev max (%) <input type="number" step="0.1" id="p_dev"></label>
@@ -91,18 +89,6 @@
   <label>Kill switch harian (SOL, negatif) <input type="number" step="0.05" id="p_kill"></label>
   <button onclick="save()">Simpan parameter</button>
   <div id="saved" style="font-size:12px;margin-top:6px"></div>
-</div>
-
-<div class="card">
-  <h2>Sinyal Charon</h2>
-  <table><thead><tr><th>Token</th><th>MC</th><th>Sumber</th><th>Holders</th></tr></thead>
-  <tbody id="charonSignals"></tbody></table>
-</div>
-
-<div class="card">
-  <h2>Sedang tren (Jupiter)</h2>
-  <table><thead><tr><th>Token</th><th>MC</th><th>Holders</th><th>Beli/Jual 5m</th></tr></thead>
-  <tbody id="trending"></tbody></table>
 </div>
 
 <div class="card">
@@ -129,21 +115,12 @@ async function load() {
   if (!load.done) {
     load.done = true;
     p_dry.checked = c.mode.DRY_RUN; p_reentry.checked = c.buy.re_entry.enabled;
-    p_reqcharon.checked = !!c.buy.require_charon_signal; p_reqjup.checked = !!c.buy.require_jupiter_trending;
     p_mcmin.value = c.filter.mc_min_usd; p_mcmax.value = c.filter.mc_max_usd;
     p_dev.value = c.filter.dev_max_pct; p_act.value = c.filter.activity_min_trades_per_60s;
     p_size.value = c.capital.size_per_trade_sol;
     p_sl.value = c.exit.stop_loss_pct; p_tp.value = c.exit.take_profit_pct; p_ts.value = c.exit.time_stop_sec;
     p_kill.value = c.risk.daily_kill_switch_sol;
   }
-  charonSignals.innerHTML = (S.charonSignals || []).map(t =>
-    `<tr><td>${t.symbol}</td><td>$${t.mcapUsd.toLocaleString()}</td>` +
-    `<td>${(t.sources || []).join('+') || '-'}</td><td>${t.holders}</td></tr>`).join('') ||
-    '<tr><td colspan="4">Belum ada sinyal (atau key belum diisi)</td></tr>';
-  trending.innerHTML = (S.trending || []).map(t =>
-    `<tr><td>${t.symbol}${t.isPumpMint ? ' (pump)' : ''}</td><td>$${t.mcapUsd.toLocaleString()}</td>` +
-    `<td>${t.holders}</td><td>${t.buys5m ?? '-'}/${t.sells5m ?? '-'}</td></tr>`).join('') ||
-    '<tr><td colspan="4">Belum ada data tren</td></tr>';
   trades.innerHTML = S.recentTrades.map(t =>
     `<tr><td>${t.symbol}</td><td>${t.entryType}${t.reEntryIndex ? ' #' + t.reEntryIndex : ''}</td>` +
     `<td>$${t.entryMcUsd}</td><td>${t.holdSec}s</td><td>${t.exitReason}</td>` +
@@ -153,7 +130,7 @@ async function load() {
 async function save() {
   const patch = {
     mode: { DRY_RUN: p_dry.checked },
-    buy: { re_entry: { enabled: p_reentry.checked }, require_charon_signal: p_reqcharon.checked, require_jupiter_trending: p_reqjup.checked },
+    buy: { re_entry: { enabled: p_reentry.checked } },
     filter: { mc_min_usd: +p_mcmin.value, mc_max_usd: +p_mcmax.value, dev_max_pct: +p_dev.value, activity_min_trades_per_60s: +p_act.value },
     capital: { size_per_trade_sol: +p_size.value },
     exit: { stop_loss_pct: +p_sl.value, take_profit_pct: +p_tp.value, time_stop_sec: +p_ts.value },
