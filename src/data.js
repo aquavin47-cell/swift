@@ -135,7 +135,7 @@ export class TokenRegistry {
     }
     const t = this.tokens.get(msg.mint);
     if (!t) return null;
-    if (msg.txType === 'complete') { t.migrated = true; return { kind: 'migration', token: t }; }
+    if (msg.txType === 'complete' || msg.txType === 'migrate') { t.migrated = true; return { kind: 'migration', token: t }; }
     if (msg.txType === 'buy' || msg.txType === 'sell') {
       t.prevMcUsd = t.mcUsd;
       if (msg.marketCapSol) t.mcUsd = Number(msg.marketCapSol) * this.feed.solUsd;
