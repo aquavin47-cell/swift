@@ -68,6 +68,7 @@
   <div class="row"><span>Trade hari ini / total</span><b id="tradesToday">-</b></div>
   <div class="row"><span>Posisi terbuka</span><b id="openPos">-</b></div>
   <div class="row"><span>Win rate / ekspektansi</span><b id="stats">-</b></div>
+  <div class="row"><span>Menang / Kalah</span><b id="winlose">-</b></div>
   <div class="row"><span>Total PnL (semua)</span><b id="pnlAll">-</b></div>
   <button style="background:#991b1b" onclick="stopBot()">Stop bot</button>
   <div id="stopMsg" style="font-size:12px;margin-top:6px"></div>
@@ -108,6 +109,7 @@ async function load() {
   tradesToday.textContent = d.tradesToday + ' / ' + d.totalClosed;
   openPos.textContent = S.position ? `${S.position.symbol} (${S.position.entryType}, ${S.position.costSol} SOL)` : '-';
   stats.textContent = S.stats.winRatePct + '% / ' + S.stats.expectancyPct + '% per trade';
+  winlose.textContent = 'Win ' + S.stats.wins + 'x, Lose ' + S.stats.losses + 'x';
   pnlAll.textContent = S.stats.totalPnlSol + ' SOL';
   if (!load.done) {
     load.done = true;

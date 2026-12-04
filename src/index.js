@@ -156,6 +156,8 @@ function getState() {
     daily: risk.state,
     stats: {
       totalClosed: trades.length,
+      wins: wins.length,
+      losses: trades.length - wins.length,
       winRatePct: trades.length ? +(100 * wins.length / trades.length).toFixed(1) : 0,
       totalPnlSol: +trades.reduce((a, t) => a + t.pnlSol, 0).toFixed(4),
       expectancyPct: trades.length ? +(trades.reduce((a, t) => a + t.pnlPct, 0) / trades.length).toFixed(2) : 0,
