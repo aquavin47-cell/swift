@@ -23,7 +23,7 @@ export function readClosedTrades() {
 
 export function loadState() {
   if (fs.existsSync(statePath)) { try { return JSON.parse(fs.readFileSync(statePath, 'utf8')); } catch { /* fall through */ } }
-  return { day: null, realizedPnlSolToday: 0, tradesToday: 0, totalClosed: 0, lastReviewAtCount: 0, killSwitchTripped: false };
+  return { day: null, realizedPnlSolToday: 0, tradesToday: 0, totalClosed: 0, lastReviewAtCount: 0 };
 }
 
 export function saveState(s) { fs.writeFileSync(statePath, JSON.stringify(s, null, 2)); }

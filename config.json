@@ -42,9 +42,6 @@
     "always_full_exit": true,
     "liquidity_drain_sol": 1.0
   },
-  "risk": {
-    "daily_kill_switch_sol": -0.2
-  },
   "fees": {
     "pumpportal_local_pct_per_trade": 0.5,
     "simulate_fees_in_dry_run": true,

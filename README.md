@@ -65,3 +65,11 @@ Dua cacat ditemukan dari data live:
    dump boleh masuk kapan saja selama di zona. Diperbaiki: entry pending
    ditolak selama harga jatuh (`pending_falling`); token tetap pending dan
    bisa masuk lagi bila harga pulih dalam jendela pending-nya.
+
+## Kill switch dihapus 5 Des 2026 (keputusan user)
+Daily kill switch −0,2 SOL dihapus total atas permintaan user: "nanti aku
+sendiri yang menentukan kapan harus istirahat dari kekalahan". Bot tidak
+pernah berhenti sendiri karena kerugian; satu-satunya rem adalah tombol
+Stop di Mini App / Ctrl+C / `pm2 stop`. Pencatatan PnL harian tetap jalan
+untuk dashboard dan kalender. Bila suatu saat ingin rem otomatis lagi,
+minta saja — kodenya tersimpan di riwayat git.

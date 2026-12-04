@@ -140,15 +140,11 @@ async function closePosition(token, reason) {
       mode: loadConfig().mode.DRY_RUN || DEMO ? 'dry' : 'live', txBuy: pos.txBuy, txSell: out.txSig,
     };
     logClosedTrade(trade);
-    const tripped = risk.recordClose(pnlSol);
+    risk.recordClose(pnlSol);
     token.reEntryCount += 1;
     token.lastExitAt = Date.now();
     logEvent('exit', { mint: pos.mint, reason, pnlSol: trade.pnlSol });
     console.log(`[exit] ${pos.symbol} ${reason} PnL ${trade.pnlSol} SOL (${trade.pnlPct}%) hold ${trade.holdSec}s`);
-    if (tripped) {
-      logEvent('kill_switch', { pnlToday: risk.state.realizedPnlSolToday });
-      await notify(`swift — KILL SWITCH aktif. PnL hari ini ${risk.state.realizedPnlSolToday.toFixed(3)} SOL mencapai batas. Bot berhenti membuka posisi baru hari ini.`);
-    }
   } catch (e) { console.error('[exit] failed:', e.message); position = pos; }
 }
 
