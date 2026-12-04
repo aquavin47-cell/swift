@@ -14,6 +14,9 @@ export class PumpPortalFeed {
     this.priceTimer = null;
     this.reconnectTimer = null;
     this.failStreak = 0;
+    this.msgCount = 0;
+    this.kindCounts = {};
+    this.noticesShown = 0;
   }
 
   start() {
@@ -50,7 +53,18 @@ export class PumpPortalFeed {
       console.log('[data] PumpPortal connected');
     });
     this.ws.on('message', (buf) => {
-      try { this.onMessage(JSON.parse(buf.toString())); } catch { /* ignore malformed */ }
+      let msg;
+      try { msg = JSON.parse(buf.toString()); } catch { return; }
+      this.msgCount += 1;
+      const kind = msg.txType || 'other';
+      this.kindCounts[kind] = (this.kindCounts[kind] || 0) + 1;
+      // Server notices (subscription errors, funding warnings) have no txType.
+      // Make the first few visible instead of swallowing them silently.
+      if (!msg.txType && this.noticesShown < 5) {
+        this.noticesShown += 1;
+        console.log('[data] pesan server:', JSON.stringify(msg).slice(0, 200));
+      }
+      this.onMessage(msg);
     });
     this.ws.on('close', () => this.reconnect());
     this.ws.on('error', (err) => { console.error('[data] ws error:', err.message); try { this.ws.close(); } catch { /* noop */ } });

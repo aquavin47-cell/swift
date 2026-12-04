@@ -191,7 +191,8 @@ const tickTimer = setInterval(() => {
 }, 250);
 
 const statusTimer = setInterval(() => {
-  console.log(`[status] closed=${risk.state.totalClosed} today=${risk.state.tradesToday} pnlToday=${risk.state.realizedPnlSolToday.toFixed(4)} SOL position=${position ? position.symbol : '-'}`);
+  const feedInfo = feed.msgCount !== undefined ? ` feedMsgs=${feed.msgCount} kinds=${JSON.stringify(feed.kindCounts || {})}` : '';
+  console.log(`[status] closed=${risk.state.totalClosed} today=${risk.state.tradesToday} pnlToday=${risk.state.realizedPnlSolToday.toFixed(4)} SOL position=${position ? position.symbol : '-'} tokens=${registry.tokens.size}${feedInfo}`);
 }, 15000);
 
 // Graceful stop: Ctrl+C di terminal, SIGTERM (pm2/systemd), atau tombol Stop di
