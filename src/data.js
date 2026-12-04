@@ -126,7 +126,7 @@ export class TokenRegistry {
         vSolCurve: Number(msg.vSolInBondingCurve || 0),
         vTokensCurve: Number(msg.vTokensInBondingCurve || 0),
         realSolEst: Math.max(0, Number(msg.vSolInBondingCurve || 0) - 30),
-        prevMcUsd: null, tradeTimes: [], lastTradeAt: now, migrated: false,
+        prevMcUsd: null, seenTrade: false, tradeTimes: [], lastTradeAt: now, migrated: false,
         reEntryCount: 0, lastExitAt: 0, traderStats: new Map(), tradeCount: 0, globalFeeSol: 0, pendingEntry: null,
       };
       if (msg.solAmount) t.globalFeeSol += Number(msg.solAmount) * this.feeRateFn();
@@ -137,7 +137,13 @@ export class TokenRegistry {
     if (!t) return null;
     if (msg.txType === 'complete' || msg.txType === 'migrate') { t.migrated = true; return { kind: 'migration', token: t }; }
     if (msg.txType === 'buy' || msg.txType === 'sell') {
-      t.prevMcUsd = t.mcUsd;
+      // First trade after creation: keep prevMcUsd null so the birth pattern
+      // (first observation inside the zone while the token is young) can fire.
+      // Before this fix the first trade overwrote prevMcUsd immediately, which
+      // made birth entries impossible in live mode — entries only happened via
+      // the global-fee pending path, with no timing requirement at all.
+      if (t.seenTrade) t.prevMcUsd = t.mcUsd;
+      t.seenTrade = true;
       if (msg.marketCapSol) t.mcUsd = Number(msg.marketCapSol) * this.feed.solUsd;
       if (msg.vSolInBondingCurve) { t.vSolCurve = Number(msg.vSolInBondingCurve); t.realSolEst = Math.max(0, t.vSolCurve - 30); }
       if (msg.vTokensInBondingCurve) t.vTokensCurve = Number(msg.vTokensInBondingCurve);

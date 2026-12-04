@@ -54,3 +54,14 @@ Tekan Ctrl+C dua kali (atau stop saat proses stop macet >10 detik) = keluar paks
   hanya menambah kebisingan. Pengganti yang direncanakan bila PumpPortal
   bermasalah: feed on-chain langsung via RPC (logs program pump.fun), modul
   tersendiri.
+
+## Perbaikan entry 5 Des 2026 (setelah dry run 4W/15L, kill switch −0,211 SOL)
+Dua cacat ditemukan dari data live:
+1. Entry "birth" tidak mungkin terjadi: trade pertama langsung menimpa
+   `prevMcUsd`, sehingga pola birth mati. Diperbaiki: `prevMcUsd` tetap null
+   sampai trade pertama selesai, jadi token muda yang pertama kali teramati
+   di dalam zona mendapat pola `birth` (teruji unit test).
+2. Entry pending (global fee) tidak punya syarat timing: token yang sedang
+   dump boleh masuk kapan saja selama di zona. Diperbaiki: entry pending
+   ditolak selama harga jatuh (`pending_falling`); token tetap pending dan
+   bisa masuk lagi bila harga pulih dalam jendela pending-nya.

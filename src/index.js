@@ -82,6 +82,14 @@ async function maybeEntry(token) {
     logSkip(token, verdict.reasons);
     return;
   }
+  // Pending (global-fee) entries bypass the fresh zone-entry pattern, so they
+  // need their own timing guard: never enter while the price is falling.
+  // Without this, pending entries fired on tokens already dumping through
+  // the zone (the 4W/15L dry-run start) — activity is high during a sell-off
+  // too. The token stays pending and can still enter later if the price
+  // recovers inside its pending window.
+  if (token.pendingEntry && token.prevMcUsd !== null && token.prevMcUsd !== undefined &&
+      token.mcUsd < token.prevMcUsd) { logSkip(token, ['pending_falling']); return; }
   const rate60 = registry.ratePer60s(token);
   if (!activityOk(rate60, cfg)) return;
   if (token.mcUsd > cfg.buy.anti_chase_mc_max_usd) return; // anti-chase guard at execution time
