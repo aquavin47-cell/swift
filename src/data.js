@@ -13,6 +13,7 @@ export class PumpPortalFeed {
     this.stopped = false;
     this.priceTimer = null;
     this.reconnectTimer = null;
+    this.failStreak = 0;
   }
 
   start() {
@@ -42,6 +43,7 @@ export class PumpPortalFeed {
     this.ws = new WebSocket(url);
     this.ws.on('open', () => {
       this.backoff = 1000;
+      this.failStreak = 0;
       this.send({ method: 'subscribeNewToken' });
       this.send({ method: 'subscribeMigration' });
       for (const m of this.subscribedMints) this.send({ method: 'subscribeTokenTrade', keys: [m] });
@@ -53,6 +55,7 @@ export class PumpPortalFeed {
     this.ws.on('close', () => this.reconnect());
     this.ws.on('error', (err) => { console.error('[data] ws error:', err.message); try { this.ws.close(); } catch { /* noop */ } });
     this.ws.on('unexpected-response', (req, res) => {
+      this.failStreak += 1;
       console.error(`[data] handshake ditolak server: HTTP ${res.statusCode} (502 biasanya = API key kosong/tidak dikenal)`);
       res.resume();
       try { this.ws.terminate(); } catch { /* noop */ }
@@ -61,8 +64,15 @@ export class PumpPortalFeed {
 
   reconnect() {
     if (this.stopped) return;
-    const wait = this.backoff;
-    this.backoff = Math.min(this.backoff * 2, 30000);
+    let wait = this.backoff;
+    this.backoff = Math.min(this.backoff * 2, 300000);
+    // PumpPortal can temporarily ban (about an hour) keys/IPs that churn
+    // connections. After repeated handshake rejections, slow right down
+    // instead of feeding the storm.
+    if (this.failStreak >= 5) {
+      wait = Math.max(wait, 900000);
+      console.error('[data] 5x handshake ditolak berturut-turut — jeda 15 menit (menghindari ban sementara PumpPortal akibat koneksi berulang).');
+    }
     console.log(`[data] disconnected, reconnect in ${wait}ms`);
     this.reconnectTimer = setTimeout(() => this.connect(), wait);
   }
