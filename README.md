@@ -73,3 +73,13 @@ pernah berhenti sendiri karena kerugian; satu-satunya rem adalah tombol
 Stop di Mini App / Ctrl+C / `pm2 stop`. Pencatatan PnL harian tetap jalan
 untuk dashboard dan kalender. Bila suatu saat ingin rem otomatis lagi,
 minta saja — kodenya tersimpan di riwayat git.
+
+## Langganan trade dipersempit = zona filter (5 Des 2026)
+Langganan trade PumpPortal (yang ditagih meter) kini HANYA untuk token yang
+lahir di dalam zona filter MC ($3.000–$15.000) — persis sama dengan filter,
+tanpa noise. Sebelumnya: $1.500–$60.000. Trade-off yang diterima user:
+entry cross-up dari token lahir di bawah zona dan dip dari token lahir di
+atas zona hilang; entry birth (lahir di zona — pola STorre terbanyak) tetap
+jalan. Rentang langganan membaca `filter` di config, jadi mengubah zona di
+Mini App otomatis menggeser langganan. Teruji: hanya MC $3.000–$15.000 yang
+subscribe (batas inklusif).

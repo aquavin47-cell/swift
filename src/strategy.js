@@ -1,5 +1,17 @@
 // Strategy rules from point 4 of the build list. Pure functions over token state.
 
+// Should we subscribe to this token's trade stream? The subscribe range is
+// EXACTLY the entry filter zone (mc_min_usd..mc_max_usd) — no noise. Tokens
+// born outside the zone never get a trade subscription, so their trades are
+// never streamed and never metered. Trade-off, accepted by the user 2026-12-05:
+// cross-up entries from tokens born below the zone and dip entries from tokens
+// born above it are lost; birth entries (born in-zone, the most common STorre
+// pattern) and in-zone cross_up/dip are kept. The range follows the filter, so
+// editing the zone in the Mini App moves the subscription with it.
+export function shouldSubscribeToTrades(token, cfg) {
+  return token.mcUsd >= cfg.filter.mc_min_usd && token.mcUsd <= cfg.filter.mc_max_usd;
+}
+
 // Did the token just enter the MC zone? Returns the pattern or null.
 export function zoneEntryPattern(token, cfg) {
   const { mc_min_usd: min, mc_max_usd: max } = cfg.filter;

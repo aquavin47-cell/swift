@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { loadConfig } from './config.js';
 import { PumpPortalFeed, TokenRegistry } from './data.js';
 import { MockFeed } from './mock.js';
-import { evaluateEntry, activityOk, evaluateExit, priceFromMc, liquidityDrain } from './strategy.js';
+import { evaluateEntry, activityOk, evaluateExit, priceFromMc, liquidityDrain, shouldSubscribeToTrades } from './strategy.js';
 import { PaperBroker, LiveBroker } from './execution.js';
 import { RiskManager } from './risk.js';
 import { logEvent, logClosedTrade, readClosedTrades } from './logger.js';
@@ -43,7 +43,7 @@ function handle(msg) {
   if (!ev) return;
   const token = ev.token;
   if (ev.kind === 'create') {
-    if (token.mcUsd >= 1500 && token.mcUsd <= 60000 && !DEMO) feed.subscribeTokenTrade(token.mint);
+    if (shouldSubscribeToTrades(token, cfg) && !DEMO) feed.subscribeTokenTrade(token.mint);
     return;
   }
   if (ev.kind === 'migration') {
