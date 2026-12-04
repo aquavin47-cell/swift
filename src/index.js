@@ -9,6 +9,8 @@ import { logEvent, logClosedTrade, readClosedTrades } from './logger.js';
 import { notify } from './notify.js';
 import { LearningAgent } from './agent.js';
 import { startMiniApp } from './miniapp/server.js';
+import { JupiterTrending } from './jupiter.js';
+import { CharonSignalFeed } from './charon.js';
 
 const DEMO = process.env.SWIFT_DEMO === '1';
 let cfg = loadConfig();
@@ -18,6 +20,24 @@ const feed = DEMO ? new MockFeed({ onMessage: handle }) : new PumpPortalFeed({ o
 const registry = new TokenRegistry(feed, () => (loadConfig().fees.global_fee_platform_pct || 1.25) / 100);
 const risk = new RiskManager(cfg);
 const agent = new LearningAgent(cfg);
+const jupCfg = cfg.data_sources?.jupiter_trending;
+const jupiter = jupCfg?.enabled === false ? null : new JupiterTrending({
+  window: jupCfg?.window || '5m',
+  intervalSec: jupCfg?.interval_sec || 120,
+  onDiscover: (s) => {
+    logEvent('jupiter_trending', { mint: s.mint, symbol: s.symbol, mcapUsd: s.mcapUsd, holders: s.holders, isPumpMint: s.isPumpMint });
+    if (s.isPumpMint) console.log(`[jupiter] tren: ${s.symbol} MC $${s.mcapUsd} holders ${s.holders} (mint pump.fun)`);
+  },
+});
+const chCfg = cfg.data_sources?.charon_signal;
+const charon = chCfg?.enabled === false ? null : new CharonSignalFeed({
+  intervalSec: chCfg?.interval_sec || 30,
+  onSignal: (s) => {
+    const tracked = Boolean(registry.tokens.get(s.mint));
+    logEvent('charon_signal', { mint: s.mint, symbol: s.symbol, mcapUsd: s.mcapUsd, sources: s.sources, holders: s.holders, trackedByPumpPortal: tracked });
+    console.log(`[charon] sinyal: ${s.symbol} MC $${s.mcapUsd} sumber ${s.sources.join('+') || '-'}${tracked ? ' (sedang dilacak PumpPortal)' : ''}`);
+  },
+});
 let broker = null;
 let position = null;
 const lastSkipLog = new Map();
@@ -149,10 +169,14 @@ function getState() {
       expectancyPct: trades.length ? +(trades.reduce((a, t) => a + t.pnlPct, 0) / trades.length).toFixed(2) : 0,
     },
     recentTrades: trades.slice(-15).reverse(),
+    trending: jupiter ? jupiter.top(10) : [],
+    charonSignals: charon ? charon.top(10) : [],
   };
 }
 
 feed.start();
+if (jupiter) jupiter.start();
+if (charon) charon.start();
 const server = startMiniApp(getState, loadConfig().miniapp?.port || 8787, () => shutdown('tombol Stop di Mini App'));
 console.log(`swift started | mode=${DEMO ? 'DEMO(mock)' : loadConfig().mode.DRY_RUN ? 'DRY RUN' : 'LIVE'} | size=${cfg.capital.size_per_trade_sol} SOL | zone=$${cfg.filter.mc_min_usd}-${cfg.filter.mc_max_usd}`);
 
@@ -188,6 +212,8 @@ async function shutdown(source) {
       await closePosition(t, 'shutdown');
     }
     try { feed.stop && feed.stop(); } catch { /* noop */ }
+    try { jupiter?.stop(); } catch { /* noop */ }
+    try { charon?.stop(); } catch { /* noop */ }
     try { server.close(); } catch { /* noop */ }
     await notify(`swift — bot dihentikan (${source}). PnL hari ini ${risk.state.realizedPnlSolToday.toFixed(4)} SOL, total trade tertutup ${risk.state.totalClosed}.`);
   } catch (e) { console.error('[shutdown] error:', e.message); }

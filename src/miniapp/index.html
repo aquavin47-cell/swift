@@ -54,6 +54,18 @@
 </div>
 
 <div class="card">
+  <h2>Sinyal Charon</h2>
+  <table><thead><tr><th>Token</th><th>MC</th><th>Sumber</th><th>Holders</th></tr></thead>
+  <tbody id="charonSignals"></tbody></table>
+</div>
+
+<div class="card">
+  <h2>Sedang tren (Jupiter)</h2>
+  <table><thead><tr><th>Token</th><th>MC</th><th>Holders</th><th>Beli/Jual 5m</th></tr></thead>
+  <tbody id="trending"></tbody></table>
+</div>
+
+<div class="card">
   <h2>Aktivitas trade terakhir</h2>
   <table><thead><tr><th>Token</th><th>Tipe</th><th>MC entry</th><th>Hold</th><th>Exit</th><th>PnL</th></tr></thead>
   <tbody id="trades"></tbody></table>
@@ -83,6 +95,14 @@ async function load() {
     p_sl.value = c.exit.stop_loss_pct; p_tp.value = c.exit.take_profit_pct; p_ts.value = c.exit.time_stop_sec;
     p_kill.value = c.risk.daily_kill_switch_sol;
   }
+  charonSignals.innerHTML = (S.charonSignals || []).map(t =>
+    `<tr><td>${t.symbol}</td><td>$${t.mcapUsd.toLocaleString()}</td>` +
+    `<td>${(t.sources || []).join('+') || '-'}</td><td>${t.holders}</td></tr>`).join('') ||
+    '<tr><td colspan="4">Belum ada sinyal (atau key belum diisi)</td></tr>';
+  trending.innerHTML = (S.trending || []).map(t =>
+    `<tr><td>${t.symbol}${t.isPumpMint ? ' (pump)' : ''}</td><td>$${t.mcapUsd.toLocaleString()}</td>` +
+    `<td>${t.holders}</td><td>${t.buys5m ?? '-'}/${t.sells5m ?? '-'}</td></tr>`).join('') ||
+    '<tr><td colspan="4">Belum ada data tren</td></tr>';
   trades.innerHTML = S.recentTrades.map(t =>
     `<tr><td>${t.symbol}</td><td>${t.entryType}${t.reEntryIndex ? ' #' + t.reEntryIndex : ''}</td>` +
     `<td>$${t.entryMcUsd}</td><td>${t.holdSec}s</td><td>${t.exitReason}</td>` +

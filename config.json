@@ -62,5 +62,20 @@
     ],
     "strategy": "failover + pilih latensi terendah; tiap endpoint tetap di bawah limit paketnya",
     "note": "Rotasi untuk keandalan, BUKAN melipatgandakan kuota gratis (akun/key farming dilarang penyedia)"
+  },
+  "data_sources": {
+    "jupiter_trending": {
+      "enabled": true,
+      "window": "5m",
+      "interval_sec": 120
+    },
+    "pumpfun_rest": {
+      "enabled": false,
+      "note": "Endpoint publik pump.fun mati per 4 Des 2026 (404/1016) \u2014 jangan nyalakan sampai ada rute yang hidup"
+    },
+    "charon_signal": {
+      "enabled": true,
+      "interval_sec": 30
+    }
   }
 }
