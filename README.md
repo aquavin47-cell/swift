@@ -1,6 +1,6 @@
 # swift
 
-Bot + agent scalping pump.fun berdasarkan play wallet JEJAK SI GUNDUL (tervalidasi: 445 trade,
+Bot + agent scalping pump.fun berdasarkan play wallet STorre (tervalidasi: 445 trade,
 win rate 52,1%, ekspektansi +1,53%/trade, zona entry MC $3–15 rb).
 
 ## Arsitektur
@@ -32,6 +32,13 @@ Dokumen acuan: build-list-bot-agent.md (di goal workspace).
 4. `npm start` (untuk 24/7 gunakan pm2: `pm2 start src/index.js --name swift`)
 5. Mini App terlayani di port 8787 (config `miniapp.port`); arahkan menu button BotFather ke URL HTTPS VPS itu.
 6. Default aman: DRY_RUN=true. Balik ke live hanya dari Mini App setelah kriteria dry run terpenuhi.
+
+## Menghentikan bot
+Tiga cara, semuanya graceful (posisi yang sedang terbuka ditutup dulu dengan alasan exit `shutdown`, lalu bot mati bersih):
+- Terminal (mode `npm start`): tekan **Ctrl+C**.
+- Mini App: tombol merah **Stop bot** di kartu Status (ada konfirmasi dulu).
+- pm2: `pm2 stop swift`.
+Tekan Ctrl+C dua kali (atau stop saat proses stop macet >10 detik) = keluar paksa.
 
 ## Global fee (metrik token, BUKAN fee yang kita potong) & anti wash-trading
 - Global fee = total fee yang dibayar SEMUA trader sebuah token (metrik ala Birdeye: platform fee + priority fee + tips + network fee, dalam SOL). Di swift nilainya diestimasi dari stream sebagai komponen platform saja (±1,25% x volume), jadi ini batas bawah dari angka Birdeye.

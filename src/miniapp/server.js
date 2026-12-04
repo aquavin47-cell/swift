@@ -8,7 +8,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 // Mini App backend: serves the dashboard and the state/config API.
 // In Telegram this page is opened as a Mini App from the host bot.
-export function startMiniApp(getState, port) {
+export function startMiniApp(getState, port, onStop) {
   const html = fs.readFileSync(path.join(here, 'index.html'), 'utf8');
   const server = http.createServer((req, res) => {
     if (req.url === '/' || req.url.startsWith('/?')) {
@@ -17,6 +17,10 @@ export function startMiniApp(getState, port) {
     } else if (req.url === '/api/state') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(getState()));
+    } else if (req.url === '/api/stop' && req.method === 'POST') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, message: 'Bot sedang dihentikan.' }));
+      if (onStop) setImmediate(() => onStop());
     } else if (req.url === '/api/config' && req.method === 'POST') {
       let body = '';
       req.on('data', (c) => { body += c; });

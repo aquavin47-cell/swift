@@ -10,12 +10,23 @@ export class PumpPortalFeed {
     this.subscribedMints = new Set();
     this.solUsd = Number(process.env.SOL_USD_FALLBACK || 66.87);
     this.key = process.env.PUMPPORTAL_API_KEY || '';
+    this.stopped = false;
+    this.priceTimer = null;
+    this.reconnectTimer = null;
   }
 
   start() {
     this.refreshSolPrice();
-    setInterval(() => this.refreshSolPrice(), 60000);
+    this.priceTimer = setInterval(() => this.refreshSolPrice(), 60000);
     this.connect();
+  }
+
+  stop() {
+    this.stopped = true;
+    if (this.priceTimer) clearInterval(this.priceTimer);
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    try { this.ws?.close(); } catch { /* noop */ }
+    this.ws = null;
   }
 
   async refreshSolPrice() {
@@ -44,10 +55,11 @@ export class PumpPortalFeed {
   }
 
   reconnect() {
+    if (this.stopped) return;
     const wait = this.backoff;
     this.backoff = Math.min(this.backoff * 2, 30000);
     console.log(`[data] disconnected, reconnect in ${wait}ms`);
-    setTimeout(() => this.connect(), wait);
+    this.reconnectTimer = setTimeout(() => this.connect(), wait);
   }
 
   send(obj) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(obj)); }

@@ -153,10 +153,10 @@ function getState() {
 }
 
 feed.start();
-startMiniApp(getState, loadConfig().miniapp?.port || 8787);
+const server = startMiniApp(getState, loadConfig().miniapp?.port || 8787, () => shutdown('tombol Stop di Mini App'));
 console.log(`swift started | mode=${DEMO ? 'DEMO(mock)' : loadConfig().mode.DRY_RUN ? 'DRY RUN' : 'LIVE'} | size=${cfg.capital.size_per_trade_sol} SOL | zone=$${cfg.filter.mc_min_usd}-${cfg.filter.mc_max_usd}`);
 
-setInterval(() => {
+const tickTimer = setInterval(() => {
   cfg = loadConfig();
   if (position) {
     const t = registry.tokens.get(position.mint);
@@ -166,6 +166,34 @@ setInterval(() => {
   agent.reviewIfDue().catch(() => {});
 }, 250);
 
-setInterval(() => {
+const statusTimer = setInterval(() => {
   console.log(`[status] closed=${risk.state.totalClosed} today=${risk.state.tradesToday} pnlToday=${risk.state.realizedPnlSolToday.toFixed(4)} SOL position=${position ? position.symbol : '-'}`);
 }, 15000);
+
+// Graceful stop: Ctrl+C di terminal, SIGTERM (pm2/systemd), atau tombol Stop di
+// Mini App. Posisi yang sedang terbuka ditutup dulu (alasan exit: shutdown),
+// lalu feed & server dimatikan dan proses keluar bersih. Stop kedua = paksa.
+let shuttingDown = false;
+async function shutdown(source) {
+  if (shuttingDown) { console.log('[shutdown] stop kedua — keluar paksa'); process.exit(1); }
+  shuttingDown = true;
+  console.log(`[shutdown] stop diminta (${source}) — menutup posisi & mematikan bot...`);
+  logEvent('shutdown', { source });
+  const hardExit = setTimeout(() => { console.error('[shutdown] timeout — keluar paksa'); process.exit(1); }, 10000);
+  try {
+    clearInterval(tickTimer);
+    clearInterval(statusTimer);
+    if (position) {
+      const t = registry.tokens.get(position.mint) || { mint: position.mint, symbol: position.symbol, mcUsd: position.entryMcUsd };
+      await closePosition(t, 'shutdown');
+    }
+    try { feed.stop && feed.stop(); } catch { /* noop */ }
+    try { server.close(); } catch { /* noop */ }
+    await notify(`swift — bot dihentikan (${source}). PnL hari ini ${risk.state.realizedPnlSolToday.toFixed(4)} SOL, total trade tertutup ${risk.state.totalClosed}.`);
+  } catch (e) { console.error('[shutdown] error:', e.message); }
+  clearTimeout(hardExit);
+  console.log('[shutdown] bot berhenti bersih.');
+  process.exit(0);
+}
+process.on('SIGINT', () => shutdown('Ctrl+C'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));

@@ -14,6 +14,8 @@ export class MockFeed {
     this.timers.push(setTimeout(spawn, 1500));
   }
 
+  stop() { for (const t of this.timers) { clearTimeout(t); clearInterval(t); } this.timers = []; }
+
   subscribeTokenTrade() {}
   unsubscribeTokenTrade() {}
 
