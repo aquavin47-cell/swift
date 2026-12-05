@@ -121,7 +121,7 @@ export class TokenRegistry {
       const t = {
         mint: msg.mint, symbol: msg.symbol || '?', name: msg.name || '',
         creator: msg.traderPublicKey || null, createdAt: now,
-        devPct: totalSupply ? (devTokens / totalSupply) * 100 : null,
+        devTokens, devPct: totalSupply ? (devTokens / totalSupply) * 100 : null,
         mcUsd: Number(msg.marketCapSol || 0) * this.feed.solUsd,
         vSolCurve: Number(msg.vSolInBondingCurve || 0),
         vTokensCurve: Number(msg.vTokensInBondingCurve || 0),
@@ -156,6 +156,16 @@ export class TokenRegistry {
         let st = t.traderStats.get(w);
         if (!st) { if (t.traderStats.size < 1000) { st = { buys: 0, sells: 0 }; t.traderStats.set(w, st); } }
         if (st) { if (msg.txType === 'buy') st.buys += 1; else st.sells += 1; }
+      }
+      // On-chain feed: the creator's holding is not in CreateEvent, so track
+      // it from the creator's own trades (net buys minus sells). The dev buy
+      // normally lands in the same transaction as the create, so devPct is
+      // correct before any entry evaluation on that token. PumpPortal's
+      // create message already carries the dev amount, so this runs only for
+      // the on-chain feed (avoids double counting).
+      if (this.feed.isOnChain && w === t.creator && typeof msg.tokenAmount === 'number') {
+        t.devTokens = (t.devTokens || 0) + (msg.txType === 'buy' ? msg.tokenAmount : -msg.tokenAmount);
+        t.devPct = Math.max(0, t.devTokens) / 1e9 * 100;
       }
       const cutoff = now - 120000;
       while (t.tradeTimes.length && t.tradeTimes[0] < cutoff) t.tradeTimes.shift();

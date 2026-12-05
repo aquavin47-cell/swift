@@ -48,12 +48,21 @@ Tekan Ctrl+C dua kali (atau stop saat proses stop macet >10 detik) = keluar paks
 - Guard wash trading: bot menghitung statistik trader per token dari stream. Token ditolak bila mayoritas wallet aktif berdagang dua sisi (beli+jual) dengan dirinya sendiri, atau satu wallet mendominasi >50% trade — karena pemicu entry bot ini adalah aktivitas trade, aktivitas palsu adalah serangan langsung ke sinyalnya.
 
 ## Sumber data
-- **PumpPortal WebSocket (satu-satunya)** — token baru, trade per token, migrasi.
+- **PumpPortal WebSocket (default)** — token baru, trade per token, migrasi.
+  Butuh API key + meter (0,01 SOL/10rb pesan trade).
+- **Feed on-chain (`src/onchain.js`, `data_source.source = "onchain"`)** —
+  baca langsung log program pump.fun via RPC WebSocket (`logsSubscribe`),
+  decode event Anchor (CreateEvent/TradeEvent/CompleteEvent) dari baris
+  "Program data:". Tanpa key, tanpa meter, tanpa pihak ketiga — pengganti
+  PumpPortal. Terverifikasi live 5 Des 2026: ~200–550 notifikasi/detik di
+  RPC resmi gratis, CreateEvent ter-decode tepat (panjang buffer pas,
+  reserve awal vSol=30, vToken=1.073.000.000, MC lahir ~28 SOL).
+  Ganti via `SWIFT_DATA_SOURCE=onchain` di `.env` atau `data_source.source`
+  di config, lalu restart. Token non-SOL quote (USD1, ...) dilewati karena
+  strategi menghitung semua harga dalam SOL.
   Sumber tambahan (sinyal Charon, tren Jupiter) sempat ditambahkan 4–5 Des 2026
   lalu **dihapus atas permintaan user** karena tidak relevan untuk entry dan
-  hanya menambah kebisingan. Pengganti yang direncanakan bila PumpPortal
-  bermasalah: feed on-chain langsung via RPC (logs program pump.fun), modul
-  tersendiri.
+  hanya menambah kebisingan.
 
 ## Perbaikan entry 5 Des 2026 (setelah dry run 4W/15L, kill switch −0,211 SOL)
 Dua cacat ditemukan dari data live:

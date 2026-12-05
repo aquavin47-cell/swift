@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { loadConfig } from './config.js';
 import { PumpPortalFeed, TokenRegistry } from './data.js';
+import { OnChainFeed } from './onchain.js';
 import { MockFeed } from './mock.js';
 import { evaluateEntry, activityOk, evaluateExit, priceFromMc, liquidityDrain, shouldSubscribeToTrades } from './strategy.js';
 import { PaperBroker, LiveBroker } from './execution.js';
@@ -14,7 +15,19 @@ const DEMO = process.env.SWIFT_DEMO === '1';
 let cfg = loadConfig();
 if (DEMO) cfg.exit.time_stop_sec = Math.min(cfg.exit.time_stop_sec, 30);
 
-const feed = DEMO ? new MockFeed({ onMessage: handle }) : new PumpPortalFeed({ onMessage: handle });
+// Data source: 'pumpportal' (default) or 'onchain' (direct program logs via
+// RPC WebSocket — no key, no meter). Env SWIFT_DATA_SOURCE overrides
+// config.json's data_source.source. Switching sources needs a restart;
+// the token registry is rebuilt from the new feed's stream.
+const DATA_SOURCE = process.env.SWIFT_DATA_SOURCE || loadConfig().data_source?.source || 'pumpportal';
+function makeFeed() {
+  if (DATA_SOURCE === 'onchain') {
+    return new OnChainFeed({ onMessage: handle, rpcWsUrl: process.env.SOLANA_RPC_WS_URL || loadConfig().data_source?.rpc_ws_url });
+  }
+  if (DATA_SOURCE !== 'pumpportal') console.log(`[data] data_source "${DATA_SOURCE}" tidak dikenal — pakai pumpportal`);
+  return new PumpPortalFeed({ onMessage: handle });
+}
+const feed = DEMO ? new MockFeed({ onMessage: handle }) : makeFeed();
 const registry = new TokenRegistry(feed, () => (loadConfig().fees.global_fee_platform_pct || 1.25) / 100);
 const risk = new RiskManager(cfg);
 const agent = new LearningAgent(cfg);
@@ -168,7 +181,7 @@ function getState() {
 
 feed.start();
 const server = startMiniApp(getState, loadConfig().miniapp?.port || 8787, () => shutdown('tombol Stop di Mini App'));
-console.log(`swift started | mode=${DEMO ? 'DEMO(mock)' : loadConfig().mode.DRY_RUN ? 'DRY RUN' : 'LIVE'} | size=${cfg.capital.size_per_trade_sol} SOL | zone=$${cfg.filter.mc_min_usd}-${cfg.filter.mc_max_usd}`);
+console.log(`swift started | mode=${DEMO ? 'DEMO(mock)' : loadConfig().mode.DRY_RUN ? 'DRY RUN' : 'LIVE'} | feed=${DEMO ? 'mock' : DATA_SOURCE} | size=${cfg.capital.size_per_trade_sol} SOL | zone=$${cfg.filter.mc_min_usd}-${cfg.filter.mc_max_usd}`);
 
 const tickTimer = setInterval(() => {
   cfg = loadConfig();

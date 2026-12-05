@@ -2,6 +2,11 @@
   "mode": {
     "DRY_RUN": true
   },
+  "data_source": {
+    "source": "pumpportal",
+    "rpc_ws_url": "wss://api.mainnet-beta.solana.com",
+    "note": "pumpportal = feed PumpPortal (butuh API key + meter 0.01 SOL/10rb pesan). onchain = baca langsung log program pump.fun via RPC WebSocket (tanpa key, tanpa meter). Env SWIFT_DATA_SOURCE mengesampingkan config ini. Ganti source hanya saat bot berhenti, lalu restart."
+  },
   "capital": {
     "base_sol": 1.0,
     "size_per_trade_sol": 0.1,
