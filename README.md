@@ -59,7 +59,11 @@ Tekan Ctrl+C dua kali (atau stop saat proses stop macet >10 detik) = keluar paks
   reserve awal vSol=30, vToken=1.073.000.000, MC lahir ~28 SOL).
   Ganti via `SWIFT_DATA_SOURCE=onchain` di `.env` atau `data_source.source`
   di config, lalu restart. Token non-SOL quote (USD1, ...) dilewati karena
-  strategi menghitung semua harga dalam SOL.
+  strategi menghitung semua harga dalam SOL. **Rolling RPC:** feed mencoba
+  daftar endpoint `data_source.rpc_ws_urls` (default: RPC resmi +
+  PublicNode) secara bergiliran — kalau satu kena limit 429 atau putus,
+  otomatis pindah ke berikutnya, lalu kembali lagi. Daftar bisa diganti
+  lewat `SOLANA_RPC_WS_URLS` di `.env` (dipisah koma).
   Sumber tambahan (sinyal Charon, tren Jupiter) sempat ditambahkan 4–5 Des 2026
   lalu **dihapus atas permintaan user** karena tidak relevan untuk entry dan
   hanya menambah kebisingan.

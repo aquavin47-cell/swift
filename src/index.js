@@ -22,7 +22,11 @@ if (DEMO) cfg.exit.time_stop_sec = Math.min(cfg.exit.time_stop_sec, 30);
 const DATA_SOURCE = process.env.SWIFT_DATA_SOURCE || loadConfig().data_source?.source || 'pumpportal';
 function makeFeed() {
   if (DATA_SOURCE === 'onchain') {
-    return new OnChainFeed({ onMessage: handle, rpcWsUrl: process.env.SOLANA_RPC_WS_URL || loadConfig().data_source?.rpc_ws_url });
+    return new OnChainFeed({
+      onMessage: handle,
+      rpcWsUrl: process.env.SOLANA_RPC_WS_URL || loadConfig().data_source?.rpc_ws_url,
+      rpcWsUrls: process.env.SOLANA_RPC_WS_URLS ? process.env.SOLANA_RPC_WS_URLS.split(',') : loadConfig().data_source?.rpc_ws_urls,
+    });
   }
   if (DATA_SOURCE !== 'pumpportal') console.log(`[data] data_source "${DATA_SOURCE}" tidak dikenal — pakai pumpportal`);
   return new PumpPortalFeed({ onMessage: handle });

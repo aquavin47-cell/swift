@@ -168,10 +168,33 @@ export function messagesFromLogs(logs, signature) {
   return out;
 }
 
+// Default public WS endpoints, tried in order. When one rate-limits (HTTP 429)
+// or drops, the feed rolls to the next one instead of hammering the same URL.
+export const DEFAULT_RPC_WS_URLS = [
+  'wss://api.mainnet-beta.solana.com',
+  'wss://solana-rpc.publicnode.com',
+];
+
+// Build the endpoint list: an explicit plural list wins; a single URL (env or
+// config) is tried first, then the defaults fill in behind it, so a limited
+// endpoint always has somewhere to roll to.
+export function resolveRpcWsUrls({ rpcWsUrl, rpcWsUrls } = {}) {
+  const split = (s) => (s || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const plural = Array.isArray(rpcWsUrls)
+    ? rpcWsUrls.map((x) => String(x).trim()).filter(Boolean)
+    : split(rpcWsUrls);
+  const single = (rpcWsUrl || '').trim();
+  const urls = plural.length ? [...new Set(plural)] : [...DEFAULT_RPC_WS_URLS];
+  if (single && !urls.includes(single)) urls.unshift(single);
+  return urls;
+}
+
 export class OnChainFeed {
-  constructor({ onMessage, rpcWsUrl }) {
+  constructor({ onMessage, rpcWsUrl, rpcWsUrls }) {
     this.onMessage = onMessage;
-    this.rpcWsUrl = rpcWsUrl || process.env.SOLANA_RPC_WS_URL || 'wss://api.mainnet-beta.solana.com';
+    this.urls = resolveRpcWsUrls({ rpcWsUrl, rpcWsUrls });
+    this.urlIdx = 0;
+    this.rpcWsUrl = this.urls[0];
     this.isOnChain = true;
     this.ws = null;
     this.stopped = false;
@@ -212,6 +235,7 @@ export class OnChainFeed {
   }
 
   connect() {
+    this.rpcWsUrl = this.urls[this.urlIdx];
     this.ws = new WebSocket(this.rpcWsUrl);
     this.ws.on('open', () => {
       this.backoff = 1000;
@@ -253,7 +277,13 @@ export class OnChainFeed {
     if (this.stopped) return;
     const wait = this.backoff;
     this.backoff = Math.min(this.backoff * 2, 300000);
-    console.log(`[data] on-chain disconnected, reconnect in ${wait}ms`);
+    // Roll to the next endpoint so a rate-limited (429) URL gets a rest
+    // instead of being hammered on every retry. Single funnel: both the
+    // error handler (via close) and plain closes land here, so each failed
+    // attempt rotates exactly once.
+    const prev = this.rpcWsUrl;
+    this.urlIdx = (this.urlIdx + 1) % this.urls.length;
+    console.log(`[data] on-chain disconnected (${prev}), reconnect in ${wait}ms -> ${this.urls[this.urlIdx]}`);
     this.reconnectTimer = setTimeout(() => this.connect(), wait);
   }
 
