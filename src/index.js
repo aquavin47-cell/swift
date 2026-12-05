@@ -143,9 +143,11 @@ async function closePosition(token, reason) {
     const trade = {
       feesSol,
       ts: new Date().toISOString(), mint: pos.mint, symbol: pos.symbol,
+      openedAt: new Date(pos.openedAt).toISOString(),
       entryType: pos.entryType, reEntryIndex: pos.reEntryIndex, pattern: pos.pattern,
       entryMcUsd: Math.round(pos.entryMcUsd), devPct: pos.devPct ? +pos.devPct.toFixed(2) : null,
       sizeSol: pos.costSol, entryPriceUsd: pos.entryPriceUsd, exitPriceUsd: out.fillPriceUsd ?? priceUsd,
+      exitMcUsd: Math.round((out.fillPriceUsd ?? priceUsd) * 1e9),
       holdSec: Math.round((Date.now() - pos.openedAt) / 1000), exitReason: reason,
       pnlSol: +pnlSol.toFixed(5), pnlPct: +(100 * pnlSol / pos.costSol).toFixed(2),
       entryGlobalFeeSol: pos.entryGlobalFeeSol,
